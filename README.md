@@ -25,19 +25,35 @@ The RFLink32 and RTX-MID-3V are designed for the 3.3 V module. Do not apply 5 V 
 
 The installed 433.42 MHz variant matches the commonly used Somfy RTS frequency.
 
-## ESPHome
+## ESPHome configuration
 
-This repository targets ESPHome 2026.12.2 or newer. The example uses ESP-IDF for the ESP32-C3.
+The ready-to-use ESP32-C3-mini example is `example-esp32-c3-mini.yaml`. It targets ESPHome 2026.12.2 or newer and uses ESP-IDF.
 
-Clone this repository and place somfy-sniffer.yaml and the components/ directory in the same ESPHome configuration directory. Create secrets.yaml with:
+Keep `components/`, `example-esp32-c3-mini.yaml`, and `secrets.yaml` in the same ESPHome configuration directory. Create `secrets.yaml` with unique values:
 
-    wifi_ssid: "your-wifi-ssid"
-    wifi_password: "your-wifi-password"
+```yaml
+wifi_ssid: "your-wifi-ssid"
+wifi_password: "your-wifi-password"
+wifi_ap_password: "a-unique-fallback-password"
+ota_password: "a-unique-ota-password"
+api_encryption_key: "GENERATE_A_32_BYTE_BASE64_KEY"
+```
+
+Generate the API encryption key with:
+
+```sh
+openssl rand -base64 32
+```
+
+Do not commit `secrets.yaml`. Use a unique fallback AP password and OTA password. Home Assistant native API traffic is encrypted with the configured key.
 
 Compile and install:
 
-    esphome compile somfy-sniffer.yaml
-    esphome run somfy-sniffer.yaml
+```sh
+esphome config example-esp32-c3-mini.yaml
+esphome compile example-esp32-c3-mini.yaml
+esphome run example-esp32-c3-mini.yaml
+```
 
 ## Home Assistant entities
 
@@ -49,9 +65,17 @@ Compile and install:
 
 The receiver uses a GPIO interrupt to timestamp DATA OUT edges. Pulse decoding and frame publication run in the ESPHome main loop. Invalid checksums are discarded.
 
-## Notes
+## Security notes
+
+- The native API uses encryption.
+- OTA updates require a password.
+- The fallback access point requires a password stored in `secrets.yaml`.
+- The component does not transmit RF frames. DATA IN is held LOW and TX/RX is held LOW.
+- Rolling codes are security-relevant. Restrict access to Home Assistant and avoid exposing diagnostic entities or device logs to untrusted users.
+- GitHub Actions uses read-only repository permissions and immutable action references.
+
+## Implementation notes
 
 - The RF decoder is based on the Somfy RTS receiver implementation originally adapted from [walterbrebels/somfy-rts](https://github.com/walterbrebels/somfy-rts).
-- The component is receive-only. DATA IN is held LOW and TX/RX is held LOW.
 - The receiver queue is bounded. Very high interrupt load can cause pulse loss.
 - RFLink32 wiring reference: [Nodo-Shop RFLink32 manual](https://www.nodo-shop.nl/nl/attachment/63-assembly-and-use-rflink-esp32-v13-en-nlpdf).
