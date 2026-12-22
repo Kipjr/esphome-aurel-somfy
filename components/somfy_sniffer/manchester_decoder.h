@@ -1,76 +1,70 @@
-#ifndef MANCHESTER_DECODER_H
-#define MANCHESTER_DECODER_H
+#pragma once
 
-#include <stdlib.h>
-#include <stdint.h>
+#include <cstddef>
+#include <cstdint>
 
-class ManchesterDecoder
-{
-public:
-	ManchesterDecoder(uint8_t *bytes, size_t bytesSize) : bytes(bytes), bytesSize(bytesSize)
-	{
-		init(1, false);
-	}
+class ManchesterDecoder {
+ public:
+  ManchesterDecoder(uint8_t *bytes, size_t bytes_size) : bytes_(bytes), bytes_size_(bytes_size) {
+    init(true, false);
+  }
 
-	void init(bool nextBit, bool secondPulse)
-	{
-		this->nextBit = nextBit;
-		this->secondPulse = secondPulse;
-		byteIdx = 0;
-		bitIdx = 0;
-		bytes[0] = 0;
-	}
+  void init(bool next_bit, bool second_pulse) {
+    next_bit_ = next_bit;
+    second_pulse_ = second_pulse;
+    byte_idx_ = 0;
+    bit_idx_ = 0;
+    if (bytes_size_ > 0) {
+      bytes_[0] = 0;
+    }
+  }
 
-	void addShortPulse()
-	{
-		if (secondPulse)
-		{
-			storeBit();
-			secondPulse = false;
-		}
-		else
-		{
-			secondPulse = true;
-		}
-	}
+  void add_short_pulse() {
+    if (second_pulse_) {
+      store_bit();
+      second_pulse_ = false;
+    } else {
+      second_pulse_ = true;
+    }
+  }
 
-	bool addLongPulse()
-	{
-		if (!secondPulse) return false;
-		storeBit();
-		nextBit = !nextBit;
-		return true;
-	}
+  bool add_long_pulse() {
+    if (!second_pulse_) {
+      return false;
+    }
+    store_bit();
+    next_bit_ = !next_bit_;
+    return true;
+  }
 
-	bool isLastBit()
-	{
-		return (byteIdx == bytesSize - 1) && (bitIdx == 7);
-	}
+  bool is_last_bit() const {
+    return byte_idx_ == bytes_size_ - 1 && bit_idx_ == 7;
+  }
 
-	bool completed()
-	{
-		return (byteIdx == bytesSize) && (bitIdx == 0);
-	}
+  bool completed() const {
+    return byte_idx_ == bytes_size_ && bit_idx_ == 0;
+  }
 
-	void storeBit()
-	{
-		bytes[byteIdx] <<= 1;
-		bytes[byteIdx] |= nextBit;
-		if (++bitIdx == 8)
-		{
-			byteIdx++;
-			bitIdx = 0;
-			bytes[byteIdx] = 0;
-		}
-	}
+  void store_bit() {
+    if (byte_idx_ >= bytes_size_) {
+      return;
+    }
+    bytes_[byte_idx_] <<= 1;
+    bytes_[byte_idx_] |= next_bit_;
+    if (++bit_idx_ == 8) {
+      ++byte_idx_;
+      bit_idx_ = 0;
+      if (byte_idx_ < bytes_size_) {
+        bytes_[byte_idx_] = 0;
+      }
+    }
+  }
 
-private:
-	bool secondPulse;
-	bool nextBit;
-	uint8_t *bytes;
-	size_t bytesSize;
-	size_t byteIdx;
-	size_t bitIdx;
+ private:
+  bool second_pulse_{false};
+  bool next_bit_{false};
+  uint8_t *bytes_;
+  size_t bytes_size_;
+  size_t byte_idx_{0};
+  size_t bit_idx_{0};
 };
-
-#endif

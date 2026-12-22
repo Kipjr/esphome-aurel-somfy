@@ -1,45 +1,40 @@
-#ifndef DECODER_H
-#define DECODER_H
+#pragma once
 
-#include <stdint.h>
-#include "manchester_decoder.h"
+#include <cstdint>
+
 #include "frame.h"
+#include "manchester_decoder.h"
 
-class Receiver
-{
-	enum State
-	{
-		ST_HW_SYNC1,
-		ST_HW_SYNC2,
-		ST_HW_SYNC3,
-		ST_HW_SYNC4,
-		ST_SW_SYNC1,
-		ST_SW_SYNC2,
-		ST_PAYLOAD,
-		ST_DONE
-	};
-public:
-	Receiver();
-	void pulse(int pulse);
-	bool hasFrame();
-	bool storeFrame(Frame *output);
-	void reset();
+class Receiver {
+ public:
+  Receiver();
+  void pulse(int pulse);
+  bool hasFrame() const;
+  bool storeFrame(Frame *output);
+  void reset();
 
-private:
-	void hwSyncPulse(int pulse);
-	void swSyncPulse1(int pulse);
-	void swSyncPulse2(int pulse);
-	void payloadPulse(int pulse);
+ private:
+  enum State : uint8_t {
+    ST_HW_SYNC1,
+    ST_HW_SYNC2,
+    ST_HW_SYNC3,
+    ST_HW_SYNC4,
+    ST_SW_SYNC1,
+    ST_SW_SYNC2,
+    ST_PAYLOAD,
+    ST_DONE
+  };
 
-	bool isLongPulse(int pulse);
-	bool isShortPulse(int pulse);
+  void hw_sync_pulse(int pulse);
+  void sw_sync_pulse1(int pulse);
+  void sw_sync_pulse2(int pulse);
+  void payload_pulse(int pulse);
+  bool is_long_pulse(int pulse) const;
+  bool is_short_pulse(int pulse) const;
+  void deobfuscate();
+  bool has_valid_checksum() const;
 
-	void deobfuscate();
-	bool hasValidChecksum();
-
-	uint8_t state;
-	uint8_t bytes[FRAME_SIZE];
-	ManchesterDecoder decoder;
+  State state_{ST_HW_SYNC1};
+  uint8_t bytes_[FRAME_SIZE]{};
+  ManchesterDecoder decoder_;
 };
-
-#endif
