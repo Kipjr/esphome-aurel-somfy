@@ -1,6 +1,5 @@
 #include "somfy_sniffer.h"
 
-#include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 
 namespace esphome {
@@ -9,25 +8,20 @@ namespace somfy_sniffer {
 static const char *const TAG = "somfy_sniffer";
 
 void SomfySniffer::setup() {
-  if (data_out_pin_ == nullptr || data_in_pin_ == nullptr || tx_rx_pin_ == nullptr) {
-    ESP_LOGE(TAG, "Required GPIO pin is not configured");
+  if (data_out_pin_ == nullptr || data_in_pin_ == nullptr || tx_rx_pin_ == nullptr ||
+      address_sensor_ == nullptr || control_code_sensor_ == nullptr || rolling_code_sensor_ == nullptr) {
+    ESP_LOGE(TAG, "Required pin or sensor is not configured");
     this->mark_failed();
     return;
   }
 
-  // The Aurel RTX-MID is enabled by a high level on ENABLE (wired to 3.3 V).
-  // TX/RX low selects receive mode; DATA IN low prevents transmission.
+  // ENABLE must be wired HIGH. TX/RX LOW selects receive mode; DATA IN LOW disables TX.
   setup_output_pin(data_in_pin_, false);
   setup_output_pin(tx_rx_pin_, false);
   data_out_pin_->setup();
 
   last_edge_us_ = micros();
-  if (!data_out_pin_->attach_interrupt(&SomfySniffer::gpio_intr, this, gpio::INTERRUPT_ANY_EDGE)) {
-    ESP_LOGE(TAG, "Failed to attach DATA OUT interrupt");
-    this->mark_failed();
-    return;
-  }
-
+  data_out_pin_->attach_interrupt(&SomfySniffer::gpio_intr, this, gpio::INTERRUPT_ANY_EDGE);
   ESP_LOGI(TAG, "Somfy RTS receiver started; DATA OUT interrupt attached");
 }
 
@@ -71,9 +65,9 @@ void SomfySniffer::dump_config() {
   LOG_PIN("  DATA OUT: ", data_out_pin_);
   LOG_PIN("  DATA IN: ", data_in_pin_);
   LOG_PIN("  TX/RX: ", tx_rx_pin_);
-  LOG_SENSOR("  ", "Address", address_sensor_);
-  LOG_SENSOR("  ", "Control code", control_code_sensor_);
-  LOG_SENSOR("  ", "Rolling code", rolling_code_sensor_);
+  LOG_SENSOR("", "Address", address_sensor_);
+  LOG_SENSOR("", "Control code", control_code_sensor_);
+  LOG_SENSOR("", "Rolling code", rolling_code_sensor_);
 }
 
 }  // namespace somfy_sniffer
