@@ -29,31 +29,6 @@ The installed 433.42 MHz variant matches the commonly used Somfy RTS frequency.
 
 The ready-to-use ESP32-C3-mini example is `example-esp32-c3-mini.yaml`. It targets ESPHome 2026.12.2 or newer and uses ESP-IDF.
 
-Keep `components/`, `example-esp32-c3-mini.yaml`, and `secrets.yaml` in the same ESPHome configuration directory. Create `secrets.yaml` with unique values:
-
-```yaml
-wifi_ssid: "your-wifi-ssid"
-wifi_password: "your-wifi-password"
-wifi_ap_password: "a-unique-fallback-password"
-ota_password: "a-unique-ota-password"
-api_encryption_key: "GENERATE_A_32_BYTE_BASE64_KEY"
-```
-
-Generate the API encryption key with:
-
-```sh
-openssl rand -base64 32
-```
-
-Do not commit `secrets.yaml`. Use a unique fallback AP password and OTA password. Home Assistant native API traffic is encrypted with the configured key.
-
-Compile and install:
-
-```sh
-esphome config example-esp32-c3-mini.yaml
-esphome compile example-esp32-c3-mini.yaml
-esphome run example-esp32-c3-mini.yaml
-```
 
 ## Home Assistant entities
 
@@ -67,9 +42,6 @@ The receiver uses a GPIO interrupt to timestamp DATA OUT edges. Pulse decoding a
 
 ## Security notes
 
-- The native API uses encryption.
-- OTA updates require a password.
-- The fallback access point requires a password stored in `secrets.yaml`.
 - The component does not transmit RF frames. DATA IN is held LOW and TX/RX is held LOW.
 - Rolling codes are security-relevant. Restrict access to Home Assistant and avoid exposing diagnostic entities or device logs to untrusted users.
 - GitHub Actions uses read-only repository permissions and immutable action references.
