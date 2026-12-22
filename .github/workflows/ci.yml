@@ -32,7 +32,7 @@ jobs:
           wifi_password: "ci-password"
           wifi_ap_password: "ci-fallback-password"
           ota_password: "ci-ota-password"
-          api_encryption_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          api_encryption_key: "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
           EOF
       - name: Validate ESPHome configuration
         run: esphome config example-esp32-c3-mini.yaml
