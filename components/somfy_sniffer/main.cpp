@@ -49,10 +49,8 @@ void SomfySniffer::loop() {
 
     if (receiver_.hasFrame()) {
       if (receiver_.storeFrame(&frame_)) {
-        ESP_LOGI(TAG, "Somfy frame: address=0x%06X control=%u rolling_code=%u",
-                 static_cast<unsigned>(frame_.address),
-                 static_cast<unsigned>(frame_.controlCode),
-                 static_cast<unsigned>(frame_.rollingCode));
+        // Do not write the transmitter address or rolling code to device logs.
+        ESP_LOGI(TAG, "Valid Somfy RTS frame received");
         address_sensor_->publish_state(frame_.address);
         control_code_sensor_->publish_state(frame_.controlCode);
         rolling_code_sensor_->publish_state(frame_.rollingCode);
