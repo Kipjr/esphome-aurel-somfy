@@ -1,4 +1,4 @@
-#include "main.h"
+#include "somfy_sniffer.h"
 
 #include "esphome/core/log.h"
 

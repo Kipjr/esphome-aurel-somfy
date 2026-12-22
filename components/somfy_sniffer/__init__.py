@@ -5,6 +5,7 @@ from esphome.components import sensor
 from esphome.const import CONF_ID
 
 AUTO_LOAD = ["sensor"]
+DOMAIN = "somfy_sniffer"
 
 CONF_ENABLE_PIN = "enable_pin"
 CONF_DATA_OUT_PIN = "data_out_pin"
@@ -14,7 +15,7 @@ CONF_ADDRESS = "address"
 CONF_CONTROL_CODE = "control_code"
 CONF_ROLLING_CODE = "rolling_code"
 
-somfy_ns = cg.esphome_ns.namespace("somfy_sniffer")
+somfy_ns = cg.esphome_ns.namespace(DOMAIN)
 SomfySniffer = somfy_ns.class_("SomfySniffer", cg.Component)
 
 CONFIG_SCHEMA = cv.Schema(
