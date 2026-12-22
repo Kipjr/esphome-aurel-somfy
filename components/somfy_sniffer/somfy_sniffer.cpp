@@ -8,21 +8,23 @@ namespace somfy_sniffer {
 static const char *const TAG = "somfy_sniffer";
 
 void SomfySniffer::setup() {
-  if (data_out_pin_ == nullptr || data_in_pin_ == nullptr || tx_rx_pin_ == nullptr ||
+  if (enable_pin_ == nullptr || data_out_pin_ == nullptr || data_in_pin_ == nullptr || tx_rx_pin_ == nullptr ||
       address_sensor_ == nullptr || control_code_sensor_ == nullptr || rolling_code_sensor_ == nullptr) {
     ESP_LOGE(TAG, "Required pin or sensor is not configured");
     this->mark_failed();
     return;
   }
 
-  // ENABLE must be wired HIGH. TX/RX LOW selects receive mode; DATA IN LOW disables TX.
+  // RFLink32 IO1 (ACT) drives the Aurel ENABLE input. HIGH enables the module.
+  setup_output_pin(enable_pin_, true);
+  // TX/RX LOW selects receive mode; DATA IN LOW prevents transmission.
   setup_output_pin(data_in_pin_, false);
   setup_output_pin(tx_rx_pin_, false);
   data_out_pin_->setup();
 
   last_edge_us_ = micros();
   data_out_pin_->attach_interrupt(&SomfySniffer::gpio_intr, this, gpio::INTERRUPT_ANY_EDGE);
-  ESP_LOGI(TAG, "Somfy RTS receiver started; DATA OUT interrupt attached");
+  ESP_LOGI(TAG, "Somfy RTS receiver started; Aurel ENABLE active, receiver mode selected");
 }
 
 void IRAM_ATTR SomfySniffer::gpio_intr(SomfySniffer *arg) {
@@ -62,6 +64,7 @@ void SomfySniffer::loop() {
 
 void SomfySniffer::dump_config() {
   ESP_LOGCONFIG(TAG, "Somfy RTS receiver:");
+  LOG_PIN("  ENABLE / ACT: ", enable_pin_);
   LOG_PIN("  DATA OUT: ", data_out_pin_);
   LOG_PIN("  DATA IN: ", data_in_pin_);
   LOG_PIN("  TX/RX: ", tx_rx_pin_);

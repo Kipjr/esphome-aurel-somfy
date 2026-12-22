@@ -31,18 +31,13 @@ wifi:
 
 captive_portal:
 
-# RTX-MID-3V:
-#   DATA OUT -> GPIO0
-#   ACT      -> GPIO1 (status LED)
-#   DATA IN  -> GPIO8
-#   TX/RX    -> GPIO10 (LOW selects receive mode)
-#   ENABLE   -> connect to 3V3 (HIGH); do not leave floating.
-status_led:
-  pin:
-    number: GPIO1
-    inverted: false
-
+# Nodo-Shop RFLink32 fixed soldered connections:
+# GPIO0  DATA OUT
+# GPIO1  ACT / Aurel ENABLE (active HIGH)
+# GPIO8  DATA IN (held LOW; transmit path unused)
+# GPIO10 TX/RX (LOW selects receive mode)
 somfy_sniffer:
+  enable_pin: GPIO1
   data_out_pin: GPIO0
   data_in_pin: GPIO8
   tx_rx_pin: GPIO10

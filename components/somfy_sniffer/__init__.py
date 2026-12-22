@@ -6,6 +6,7 @@ from esphome.const import CONF_ID
 
 AUTO_LOAD = ["sensor"]
 
+CONF_ENABLE_PIN = "enable_pin"
 CONF_DATA_OUT_PIN = "data_out_pin"
 CONF_DATA_IN_PIN = "data_in_pin"
 CONF_TX_RX_PIN = "tx_rx_pin"
@@ -19,6 +20,7 @@ SomfySniffer = somfy_ns.class_("SomfySniffer", cg.Component)
 CONFIG_SCHEMA = cv.Schema(
     {
         cv.GenerateID(): cv.declare_id(SomfySniffer),
+        cv.Required(CONF_ENABLE_PIN): pins.gpio_output_pin_schema,
         cv.Required(CONF_DATA_OUT_PIN): pins.internal_gpio_input_pin_schema,
         cv.Required(CONF_DATA_IN_PIN): pins.gpio_output_pin_schema,
         cv.Required(CONF_TX_RX_PIN): pins.gpio_output_pin_schema,
@@ -32,6 +34,9 @@ CONFIG_SCHEMA = cv.Schema(
 async def to_code(config):
     var = cg.new_Pvariable(config[CONF_ID])
     await cg.register_component(var, config)
+
+    enable_pin = await cg.gpio_pin_expression(config[CONF_ENABLE_PIN])
+    cg.add(var.set_enable_pin(enable_pin))
 
     data_out_pin = await cg.gpio_pin_expression(config[CONF_DATA_OUT_PIN])
     cg.add(var.set_data_out_pin(data_out_pin))

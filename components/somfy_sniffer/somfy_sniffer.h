@@ -15,6 +15,7 @@ namespace somfy_sniffer {
 
 class SomfySniffer final : public Component {
  public:
+  void set_enable_pin(GPIOPin *pin) { enable_pin_ = pin; }
   void set_data_out_pin(InternalGPIOPin *pin) { data_out_pin_ = pin; }
   void set_data_in_pin(GPIOPin *pin) { data_in_pin_ = pin; }
   void set_tx_rx_pin(GPIOPin *pin) { tx_rx_pin_ = pin; }
@@ -32,6 +33,7 @@ class SomfySniffer final : public Component {
   static constexpr uint8_t QUEUE_SIZE = 64;
   static constexpr uint8_t QUEUE_MASK = QUEUE_SIZE - 1;
 
+  GPIOPin *enable_pin_{nullptr};
   InternalGPIOPin *data_out_pin_{nullptr};
   GPIOPin *data_in_pin_{nullptr};
   GPIOPin *tx_rx_pin_{nullptr};
