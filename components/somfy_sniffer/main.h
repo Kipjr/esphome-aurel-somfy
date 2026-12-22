@@ -1,91 +1,55 @@
-//This code is an adaptation of https://github.com/walterbrebels/somfy-rts/blob/master/src/main.cpp to be used in ESPHome.
+#pragma once
 
-#include "esphome.h"
+#include <cstdint>
+
+#include "esphome/core/component.h"
+#include "esphome/core/gpio.h"
+#include "esphome/core/gpio_pin.h"
+#include "esphome/core/hal.h"
+#include "esphome/components/sensor/sensor.h"
 
 #include "receiver.h"
 
-// D1 pin
-#define RF_PIN D1
+namespace esphome {
+namespace somfy_sniffer {
 
-#define MAX_PULSES 16
-static Frame frame;
-static Receiver receiver;
+class SomfySniffer final : public Component {
+ public:
+  void set_enable_pin(GPIOPin *pin) { enable_pin_ = pin; }
+  void set_data_out_pin(InternalGPIOPin *pin) { data_out_pin_ = pin; }
+  void set_data_in_pin(GPIOPin *pin) { data_in_pin_ = pin; }
+  void set_tx_rx_pin(GPIOPin *pin) { tx_rx_pin_ = pin; }
+  void set_address_sensor(sensor::Sensor *sensor) { address_sensor_ = sensor; }
+  void set_control_code_sensor(sensor::Sensor *sensor) { control_code_sensor_ = sensor; }
+  void set_rolling_code_sensor(sensor::Sensor *sensor) { rolling_code_sensor_ = sensor; }
 
-int pulses[MAX_PULSES];
-size_t pulseIndex;
-int lastTime;
-uint32_t add;
-uint8_t control;
-uint16_t rolling;
-int flag;
-int pulses2[MAX_PULSES];
-size_t pulseIndex2;
+  void setup() override;
+  void loop() override;
+  void dump_config() override;
 
-class SomfySniffer: public PollingComponent,  public Sensor {
-  public: 
-      Sensor *address_sensor = new Sensor();
-      Sensor *controlCode_sensor = new Sensor();
-      Sensor *rollingCode_sensor = new Sensor();
-      //TimeSensor *time_sensor = new Sensor();
+ protected:
+  static void IRAM_ATTR gpio_intr(SomfySniffer *arg);
 
+  static constexpr uint8_t QUEUE_SIZE = 64;
+  static constexpr uint8_t QUEUE_MASK = QUEUE_SIZE - 1;
 
-  static void IRAM_ATTR pinChanged()
+  GPIOPin *enable_pin_{nullptr};
+  InternalGPIOPin *data_out_pin_{nullptr};
+  GPIOPin *data_in_pin_{nullptr};
+  GPIOPin *tx_rx_pin_{nullptr};
 
-  {
-    int time = micros();
-    int duration = time - lastTime;
-    lastTime = time;
-    if (pulseIndex < MAX_PULSES) pulses[pulseIndex++] = duration;
-    
-    noInterrupts();
-    pulseIndex2 = pulseIndex;
-    for (size_t i = 0; i < pulseIndex2; i++) pulses2[i] = pulses[i];
-    pulseIndex = 0;
-    interrupts();
- 
-    for (size_t i = 0; i < pulseIndex2; i++) {
-      receiver.pulse(pulses2[i]);
-   }}
+  sensor::Sensor *address_sensor_{nullptr};
+  sensor::Sensor *control_code_sensor_{nullptr};
+  sensor::Sensor *rolling_code_sensor_{nullptr};
 
-  SomfySniffer(): PollingComponent(100) {}
+  volatile uint32_t pulse_queue_[QUEUE_SIZE]{};
+  volatile uint8_t queue_head_{0};
+  volatile uint8_t queue_tail_{0};
+  volatile uint32_t last_edge_us_{0};
 
-  void setup() override {
-
-    pulseIndex = 0;
-    flag = 0;
-    pinMode(RF_PIN, INPUT);
-    attachInterrupt(digitalPinToInterrupt(RF_PIN), pinChanged, CHANGE);
-  }
-  void update() override {
-
-	if (!receiver.storeFrame(&frame))
-	{
-       //ESP_LOGI("Debug","failed");
-	}
-
-      if (receiver.hasFrame()) {
-
-        //ESP_LOGI("adress","%u",frame.address);
-        
-        add = frame.address;
-        control = frame.controlCode;
-        rolling= frame.rollingCode;
-        flag = 1;
-        receiver.reset();
-        
-      } else { //ESP_LOGD("test","noFrame")
-      }
-  
-    if (flag == 1) {
-
-      ESP_LOGI("Debug","data about to be published, adresse is %u", add);
-      //publishing all sensors
-      address_sensor ->publish_state(add);
-      controlCode_sensor -> publish_state(control);
-      rollingCode_sensor ->publish_state(rolling);
-      //time_sensor->publish_state(micros());
-      //set flag to zero not to publish every X ms
-      flag = 0;
-    }
-  }
+  Receiver receiver_;
+  Frame frame_{};
 };
+
+}  // namespace somfy_sniffer
+}  // namespace esphome
