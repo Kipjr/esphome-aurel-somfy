@@ -1,0 +1,35 @@
+{
+  "radio": {
+    "driver": "aurel_rtx_mid_3v",
+    "frequency_hz": 433420000,
+    "receive_enabled": true,
+    "transmit_enabled": false,
+    "tx_stabilization_us": 500
+  },
+  "signal": {
+    "capture_raw": false,
+    "minimum_pulse_us": 100,
+    "maximum_pulse_us": 120000,
+    "timing_tolerance_percent": 25,
+    "repeat_window_ms": 120
+  },
+  "protocols": {
+    "somfy_rts": {
+      "enabled": true,
+      "receive": true,
+      "transmit": true
+    }
+  },
+  "devices": [],
+  "storage": {
+    "nvs": true,
+    "json_export": true
+  },
+  "debug": {
+    "raw_rf": false,
+    "pulse_timing": false,
+    "decoded_frames": true,
+    "checksum_failures": false,
+    "filter_statistics": false
+  }
+}
