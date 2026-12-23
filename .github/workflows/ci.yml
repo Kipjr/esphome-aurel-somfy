@@ -1,0 +1,40 @@
+name: ESPHome validation
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: esphome-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.6.0
+        with:
+          python-version: "3.13"
+      - name: Install ESPHome
+        run: python -m pip install --disable-pip-version-check "esphome==2026.12.2"
+      - name: Create CI secrets
+        run: |
+          cat > secrets.yaml <<'EOF'
+          wifi_ssid: "ci-network"
+          wifi_password: "ci-password"
+          wifi_ap_password: "ci-fallback-password"
+          ota_password: "ci-ota-password"
+          api_encryption_key: "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          EOF
+      - name: Validate ESPHome configuration
+        run: esphome config example-esp32-c3-mini.yaml
+      - name: Compile ESP32-C3 firmware
+        run: esphome compile example-esp32-c3-mini.yaml

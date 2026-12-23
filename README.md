@@ -1,54 +1,53 @@
-# esphome-somfy-receiver
-ESPHome configuration files and tutorial to detect whenever a Somfy RTS remote is pressed.
+# ESPHome Aurel Somfy RTS receiver
 
-# Introduction
-I have a lot of Somfy blinds (RTS protocol) at home I control with a RFXCOM in Home Assistant.
-All the Somfy remotes are usable at home because I don't want to rely only on Home Assistant and RFXCOM.
+ESPHome external component for receiving Somfy RTS frames with the Aurel RTX-MID-3V transceiver. The component targets the Nodo-Shop RFLink32 board with its fixed, soldered ESP32-C3 connections and uses ESP-IDF.
 
-I needed a way to dectect whenever one of the remotes was pressed in order to determine the current position of any blinds.
-This is actually not doable with a RFXCOM as Somfy works on 443.42MHz and the RFXCOM only listens on 443.92MHz.
-The project doesn't describe how to determine this position. It only describes how to use the hardware and how to configure ESPHome.
+## Hardware
 
-This project is an adaptation of the great work of https://github.com/walterbrebels/somfy-rts
-It worked well on my esp8266 and I wanted to get all the information in Home Assistant via ESPHome.
+- Nodo-Shop RFLink32 board
+- Aurel RTX-MID-3V, 433.42 MHz variant
+- 433.42 MHz antenna
 
-# Hardware
+### Fixed RFLink32 connections
 
-I use : 
-- ESP8266 (D1 MINI)
-- XY-MK-5V receiver
+Do not change these GPIO assignments. They match the RFLink32 PCB connections documented by Nodo-Shop.
 
-The XY-MK-5V is a pretty cheap receiver, it works well but as RTS is modulated over 433.42MHz, you won't get a better range than a few meter with it.
+| ESP32-C3 GPIO | RFLink32 signal | Aurel RTX-MID-3V signal | ESPHome behaviour |
+|---|---|---|---|
+| GPIO0 | DATA OUT | DATA OUT | Input, edge interrupt |
+| GPIO1 | ACT | ENABLE | Output HIGH to enable the RF module |
+| GPIO8 | DATA IN | DATA IN | Output LOW; transmit path unused |
+| GPIO10 | TX/RX | TX/RX | Output LOW for receive mode |
 
+The component drives GPIO1 (ACT/ENABLE) HIGH during setup. It drives GPIO8 (DATA IN) and GPIO10 (TX/RX) LOW. GPIO0 receives the demodulated signal.
 
-I recently bought https://www.nodo-shop.nl/en/transmitters-and-receivers/194-aurel-tranceiver-rtx-mid-5v.html
-The new range is way better (about 20 meters with 2 walls).
+The RFLink32 and RTX-MID-3V are designed for the 3.3 V module. Do not apply 5 V to the RTX-MID-3V. The module supply and logic levels are provided by the RFLink32 PCB. Do not add external wiring to the soldered RF module pins.
 
-## Wiring
+The installed 433.42 MHz variant matches the commonly used Somfy RTS frequency.
 
-The important point is to link DATA pin of the receiver with D1 pin.
-If you change this wiring, be sure to adapt the code at https://github.com/rdorys/esphome-somfy-receiver/blob/17990dc6e11c2f40b47b40d1879e42ff74c75f1d/somfy_sniff/main.h#L8
+## ESPHome configuration
 
-![image](https://user-images.githubusercontent.com/46494654/210221803-fdbf3ddf-060e-404d-a9fd-691217b232d8.png)
+The ready-to-use ESP32-C3-mini example is `example-esp32-c3-mini.yaml`. It targets ESPHome 2026.12.2 or newer and uses ESP-IDF.
 
 
-Note: Wiring for Aurel tranceiver is a bit different. According to the datasheet (https://www.aurelwireless.com/wp-content/uploads/user-manual/650201033G_um.pdf)
+## Home Assistant entities
 
-- Enable PIN needs to be connected to VCC (+5V)
-- TX/RX PIN needs to be connected to GND to be in receiver mode.
-- A 100nF capacitor is recommanded between VCC and GND.
+| Entity | Description |
+|---|---|
+| Somfy Address | 24-bit transmitter address |
+| Somfy Control Code | RTS command (1=My/Stop, 2=Up, 4=Down, etc.) |
+| Somfy Rolling Code | 16-bit rolling counter |
 
+The receiver uses a GPIO interrupt to timestamp DATA OUT edges. Pulse decoding and frame publication run in the ESPHome main loop. Invalid checksums are discarded.
 
-# Output
-The project results in four sensors in Home Assistant :
+## Security notes
 
-![image](https://user-images.githubusercontent.com/46494654/210219960-e3497f3b-1e02-4e0e-866b-e682c9d68c0d.png)
+- The component does not transmit RF frames. DATA IN is held LOW and TX/RX is held LOW.
+- Rolling codes are security-relevant. Restrict access to Home Assistant and avoid exposing diagnostic entities or device logs to untrusted users.
+- GitHub Actions uses read-only repository permissions and immutable action references.
 
-- Address is the unique ID of the remote, you can use it to know what remote has been pressed.
-- ControlCode is the order sent by the remote, from https://pushstack.wordpress.com/somfy-rts-protocol/ we have :
+## Implementation notes
 
-![image](https://user-images.githubusercontent.com/46494654/210218489-eafac4cf-3a19-4746-b353-35d43748a5f3.png)
-
-In pratice, I only have 1,2 or 4 (STOP, UP or DOWN).
-- RollingCode, which increases by one each time (not very useful for me)
-- LastTimeUpdate, which gives you the timestamp of last update (may be useful to compute new blinds position).
+- The RF decoder is based on the Somfy RTS receiver implementation originally adapted from [walterbrebels/somfy-rts](https://github.com/walterbrebels/somfy-rts).
+- The receiver queue is bounded. Very high interrupt load can cause pulse loss.
+- RFLink32 wiring reference: [Nodo-Shop RFLink32 manual](https://www.nodo-shop.nl/nl/attachment/63-assembly-and-use-rflink-esp32-v13-en-nlpdf).
