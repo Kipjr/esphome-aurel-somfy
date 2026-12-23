@@ -8,7 +8,7 @@
 #include "esphome/core/hal.h"
 #include "esphome/components/sensor/sensor.h"
 
-#include "diagnostics/debugging/receiver.h"
+#include "receiver.h"
 
 namespace esphome {
 namespace somfy_sniffer {
