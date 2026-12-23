@@ -1,6 +1,6 @@
 esphome:
-  name: somfy-sniffer
-  friendly_name: Somfy Sniffer
+  name: somfy-rflink
+  friendly_name: Somfy RFLink
 
 esp32:
   board: esp32-c3-devkitm-1
@@ -16,6 +16,7 @@ external_components:
     components: [somfy_sniffer]
 
 logger:
+  level: DEBUG
 
 api:
   encryption:
@@ -29,16 +30,13 @@ wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
   ap:
-    ssid: "Somfy-Sniffer Fallback"
+    ssid: "Somfy-RFLink Fallback"
     password: !secret wifi_ap_password
 
 captive_portal:
 
-# Nodo-Shop RFLink32 fixed soldered connections:
-# GPIO0  DATA OUT
-# GPIO1  ACT / Aurel ENABLE (active HIGH)
-# GPIO8  DATA IN (held LOW; transmit path unused)
-# GPIO10 TX/RX (LOW selects receive mode)
+# Fixed Nodo-Shop RFLink32 soldered connections:
+# GPIO0 DATA OUT, GPIO1 ACT/ENABLE, GPIO8 DATA IN, GPIO10 TX/RX.
 somfy_sniffer:
   enable_pin: GPIO1
   data_out_pin: GPIO0
@@ -49,6 +47,56 @@ somfy_sniffer:
     entity_category: diagnostic
   control_code:
     name: "Somfy Control Code"
+    entity_category: diagnostic
   rolling_code:
     name: "Somfy Rolling Code"
     entity_category: diagnostic
+  json_config: |-
+    {
+      "radio": {
+        "driver": "aurel_rtx_mid_3v",
+        "frequency_hz": 433420000,
+        "receive_enabled": true,
+        "transmit_enabled": false,
+        "tx_stabilization_us": 500
+      },
+      "signal": {
+        "capture_raw": false,
+        "minimum_pulse_us": 100,
+        "maximum_pulse_us": 120000,
+        "timing_tolerance_percent": 25,
+        "repeat_window_ms": 120
+      },
+      "protocols": {
+        "somfy_rts": {
+          "enabled": true,
+          "receive": true,
+          "transmit": true
+        }
+      },
+      "devices": [
+        {
+          "name": "Living room",
+          "address": 1193046,
+          "rolling_code": 0,
+          "key": 167,
+          "enabled": true
+        }
+      ],
+      "debug": {
+        "raw_rf": false,
+        "pulse_timing": false,
+        "decoded_frames": true,
+        "checksum_failures": false,
+        "filter_statistics": false
+      }
+    }
+
+# ESPHome automation action. Use Somfy RTS command values:
+# 1=My/Stop, 2=Up, 4=Down, 8=Prog.
+script:
+  - id: somfy_living_room_up
+    then:
+      - somfy_sniffer.send_command:
+          address: 0x123456
+          command: 2
