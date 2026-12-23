@@ -1,3 +1,5 @@
+import json
+
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome import automation, pins
@@ -31,7 +33,7 @@ CONFIG_SCHEMA = cv.Schema(
         cv.Required(CONF_ADDRESS): sensor.sensor_schema(accuracy_decimals=0),
         cv.Required(CONF_CONTROL_CODE): sensor.sensor_schema(accuracy_decimals=0),
         cv.Required(CONF_ROLLING_CODE): sensor.sensor_schema(accuracy_decimals=0),
-        cv.Required(CONF_JSON_CONFIG): cv.string,
+        cv.Required(CONF_JSON_CONFIG): cv.Any(cv.string, dict),
     }
 ).extend(cv.COMPONENT_SCHEMA)
 
@@ -56,7 +58,11 @@ async def to_code(config):
     cg.add(var.set_control_code_sensor(control_sensor))
     rolling_sensor = await sensor.new_sensor(config[CONF_ROLLING_CODE])
     cg.add(var.set_rolling_code_sensor(rolling_sensor))
-    cg.add(var.set_json_config(config[CONF_JSON_CONFIG]))
+
+    json_config = config[CONF_JSON_CONFIG]
+    if isinstance(json_config, dict):
+        json_config = json.dumps(json_config)
+    cg.add(var.set_json_config(json_config))
 
 
 @automation.register_action(

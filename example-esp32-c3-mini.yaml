@@ -21,6 +21,15 @@ logger:
 api:
   encryption:
     key: !secret api_encryption_key
+  actions:
+    - action: somfy_send_command
+      variables:
+        address: int
+        command: int
+      then:
+        - somfy_sniffer.send_command:
+            address: !lambda "return static_cast<uint32_t>(address);"
+            command: !lambda "return static_cast<uint8_t>(command);"
 
 ota:
   - platform: esphome
@@ -51,52 +60,4 @@ somfy_sniffer:
   rolling_code:
     name: "Somfy Rolling Code"
     entity_category: diagnostic
-  json_config: |-
-    {
-      "radio": {
-        "driver": "aurel_rtx_mid_3v",
-        "frequency_hz": 433420000,
-        "receive_enabled": true,
-        "transmit_enabled": false,
-        "tx_stabilization_us": 500
-      },
-      "signal": {
-        "capture_raw": false,
-        "minimum_pulse_us": 100,
-        "maximum_pulse_us": 120000,
-        "timing_tolerance_percent": 25,
-        "repeat_window_ms": 120
-      },
-      "protocols": {
-        "somfy_rts": {
-          "enabled": true,
-          "receive": true,
-          "transmit": true
-        }
-      },
-      "devices": [
-        {
-          "name": "Living room",
-          "address": 1193046,
-          "rolling_code": 0,
-          "key": 167,
-          "enabled": true
-        }
-      ],
-      "debug": {
-        "raw_rf": false,
-        "pulse_timing": false,
-        "decoded_frames": true,
-        "checksum_failures": false,
-        "filter_statistics": false
-      }
-    }
-
-# ESPHome automation action. Use Somfy RTS command values:
-# 1=My/Stop, 2=Up, 4=Down, 8=Prog.
-script:
-  - id: somfy_living_room_up
-    then:
-      - somfy_sniffer.send_command:
-          address: 0x123456
-          command: 2
+  json_config: !include components/somfy_sniffer/config/rflink.json
