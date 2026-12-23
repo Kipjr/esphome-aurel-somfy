@@ -69,9 +69,10 @@ async def to_code(config):
             cv.Required(CONF_COMMAND): cv.templatable(cv.int_range(min=0, max=15)),
         }
     ),
+    synchronous=True,
 )
 async def send_command_to_code(config, action_id, template_arg, args):
-    var = cg.new_Pvariable(action_id)
+    var = cg.new_Pvariable(action_id, template_arg)
     await cg.register_parented(var, config[CONF_ID])
     address = await cg.templatable(config[CONF_ADDRESS], args, cg.uint32)
     command = await cg.templatable(config[CONF_COMMAND], args, cg.uint8)
