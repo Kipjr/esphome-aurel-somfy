@@ -3,7 +3,7 @@
 #include <cstring>
 #include <string>
 
-#include "esphome/core/json_util.h"
+#include "esphome/components/json/json_util.h"
 #include "nvs.h"
 
 namespace esphome { namespace somfy_sniffer { namespace devices {

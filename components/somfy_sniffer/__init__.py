@@ -6,7 +6,7 @@ from esphome import automation, pins
 from esphome.components import sensor
 from esphome.const import CONF_ID
 
-AUTO_LOAD = ["sensor"]
+AUTO_LOAD = ["sensor", "json"]
 DOMAIN = "somfy_sniffer"
 
 CONF_ENABLE_PIN = "enable_pin"
