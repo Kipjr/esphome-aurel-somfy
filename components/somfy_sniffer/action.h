@@ -15,7 +15,7 @@ class SendCommandAction : public Action<Ts...>, public Parented<SomfySniffer> {
   void set_address(TemplatableValue<uint32_t, Ts...> value) { address_ = value; }
   void set_command(TemplatableValue<uint8_t, Ts...> value) { command_ = value; }
 
-  void play(Ts... x) override {
+  void play(const Ts &...x) override {
     this->parent_->send_command(this->address_.value(x...), this->command_.value(x...));
   }
 
