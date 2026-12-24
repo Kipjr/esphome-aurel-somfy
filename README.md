@@ -15,9 +15,13 @@ Do not change these soldered GPIO assignments. The radio must be the 433.42 MHz 
 
 ## Configuration
 
-Use `example-esp32-c3-mini.yaml`. Device and radio settings are in `components/somfy_sniffer/config/rflink.json`. Set `radio.transmit_enabled` to `true` only after verifying the configured addresses, rolling codes and keys.
+Use `example-esp32-c3-mini.yaml`. The component automatically reads `components/somfy_sniffer/config/rflink.json` when ESPHome loads the component. ESPHome converts this file to a C++ string during code generation, so the JSON is embedded in the firmware image.
 
-The component uses ESPHome's bundled JSON component. It does not depend on the ESP-IDF cJSON header.
+No LittleFS, SPIFFS, SD card, or separate file upload is required. Changes to `rflink.json` take effect after the firmware is compiled and installed.
+
+An alternative JSON file can be supplied in YAML with `json_config: !include path/to/your.json`. If omitted, the repository's `config/rflink.json` is used.
+
+Set `radio.transmit_enabled` to `true` only after verifying the configured addresses, rolling codes and keys. The component uses ESPHome's bundled JSON component. It does not depend on the ESP-IDF cJSON header.
 
 ## Home Assistant action
 

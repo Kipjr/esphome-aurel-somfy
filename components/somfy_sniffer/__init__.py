@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import esphome.codegen as cg
 import esphome.config_validation as cv
@@ -19,6 +20,12 @@ CONF_ROLLING_CODE = "rolling_code"
 CONF_JSON_CONFIG = "json_config"
 CONF_COMMAND = "command"
 
+# Read the repository JSON while ESPHome loads the external component.
+# The resulting string is passed to code generation and compiled into firmware.
+DEFAULT_JSON_CONFIG = json.loads(
+    (Path(__file__).parent / "config" / "rflink.json").read_text(encoding="utf-8")
+)
+
 somfy_ns = cg.esphome_ns.namespace(DOMAIN)
 SomfySniffer = somfy_ns.class_("SomfySniffer", cg.Component)
 SendCommandAction = somfy_ns.class_("SendCommandAction", automation.Action)
@@ -33,7 +40,7 @@ CONFIG_SCHEMA = cv.Schema(
         cv.Required(CONF_ADDRESS): sensor.sensor_schema(accuracy_decimals=0),
         cv.Required(CONF_CONTROL_CODE): sensor.sensor_schema(accuracy_decimals=0),
         cv.Required(CONF_ROLLING_CODE): sensor.sensor_schema(accuracy_decimals=0),
-        cv.Required(CONF_JSON_CONFIG): cv.Any(cv.string, dict),
+        cv.Optional(CONF_JSON_CONFIG, default=DEFAULT_JSON_CONFIG): cv.Any(cv.string, dict),
     }
 ).extend(cv.COMPONENT_SCHEMA)
 
@@ -61,7 +68,7 @@ async def to_code(config):
 
     json_config = config[CONF_JSON_CONFIG]
     if isinstance(json_config, dict):
-        json_config = json.dumps(json_config)
+        json_config = json.dumps(json_config, separators=(",", ":"))
     cg.add(var.set_json_config(json_config))
 
 

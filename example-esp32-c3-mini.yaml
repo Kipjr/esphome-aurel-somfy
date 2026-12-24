@@ -60,4 +60,3 @@ somfy_sniffer:
   rolling_code:
     name: "Somfy Rolling Code"
     entity_category: diagnostic
-  json_config: !include components/somfy_sniffer/config/rflink.json
