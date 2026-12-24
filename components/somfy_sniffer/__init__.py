@@ -39,7 +39,7 @@ CONFIG_SCHEMA = cv.Schema(
 
 
 async def to_code(config):
-    cg.add_global(cg.RawStatement('#include "action.h"'))
+    cg.add_global(cg.RawStatement('#include "esphome/components/somfy_sniffer/action.h"'))
     var = cg.new_Pvariable(config[CONF_ID])
     await cg.register_component(var, config)
 
