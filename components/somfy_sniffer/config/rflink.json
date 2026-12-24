@@ -20,7 +20,15 @@
       "transmit": true
     }
   },
-  "devices": [],
+  "devices": [
+    {
+      "name": "Living room",
+      "address": 1193046,
+      "rolling_code": 0,
+      "key": 167,
+      "enabled": true
+    }
+  ],
   "storage": {
     "nvs": true,
     "json_export": true
