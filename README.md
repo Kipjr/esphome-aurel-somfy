@@ -4,26 +4,33 @@ ESPHome external component for Somfy RTS receive and transmit using the Aurel RT
 
 ## Fixed hardware connections
 
-Do not change the soldered GPIO assignments.
+| ESP32-C3 | RFLink32 / Aurel | Function |
+|---|---|---|
+| GPIO0 | DATA OUT | RX edge input |
+| GPIO1 | ACT / ENABLE | HIGH enables the radio |
+| GPIO8 | DATA IN | TX ASK/OOK data |
+| GPIO10 | TX/RX | LOW receive, HIGH transmit |
 
-| ESP32-C3 | RFLink32 | Aurel RTX-MID-3V | Function |
-|---|---|---|---|
-| GPIO0 | DATA OUT | DATA OUT | RX edge input |
-| GPIO1 | ACT | ENABLE | HIGH enables the radio |
-| GPIO8 | DATA IN | DATA IN | TX OOK data; LOW is carrier-off |
-| GPIO10 | TX/RX | TX/RX | LOW receive, HIGH transmit |
+Do not change these soldered GPIO assignments. The radio must be the 433.42 MHz variant for Somfy RTS.
 
-The Aurel module requires ENABLE HIGH and TX/RX LOW for reception. For transmission, TX/RX is HIGH and DATA IN controls the ASK carrier. The module needs approximately 500 us to change mode. The Aurel 433.42 MHz variant is required for Somfy RTS.
+## Configuration
 
-## ESPHome configuration
+Use `example-esp32-c3-mini.yaml`. Device and radio settings are in `components/somfy_sniffer/config/rflink.json`. Set `radio.transmit_enabled` to `true` only after verifying the configured addresses, rolling codes and keys.
 
-Use `example-esp32-c3-mini.yaml`. The JSON device/radio settings are kept in `components/somfy_sniffer/config/rflink.json` and included by the YAML file. Add each Somfy RTS device with its unique 24-bit address, current 16-bit rolling code and remote key. Transmission is disabled by default; enable `radio.transmit_enabled` only after verifying the configuration.
+The component uses ESPHome's bundled JSON component. It does not depend on the ESP-IDF cJSON header.
 
 ## Home Assistant action
 
-The example exposes `somfy_send_command` through the ESPHome native API. The action appears in Home Assistant as an ESPHome action. Pass:
-- `address`: 24-bit decimal address, for example 1193046 (0x123456).
-- `command`: RTS command value.
+The YAML declares a native API user-defined action named `somfy_send_command`. After compiling and installing the firmware, Home Assistant exposes:
+
+```yaml
+action: esphome.somfy_rflink_somfy_send_command
+data:
+  address: 1193046
+  command: 2
+```
+
+Use the decimal 24-bit Somfy address (1193046 is the example 0x123456) and command value:
 
 | Value | Command |
 |---:|---|
@@ -32,22 +39,19 @@ The example exposes `somfy_send_command` through the ESPHome native API. The act
 | 4 | Down |
 | 8 | Prog / pairing |
 
-The internal ESPHome action is also available as `somfy_sniffer.send_command` for local automations. The component increments the device rolling code and commits it to NVS before transmitting. It rejects unknown/disabled devices and refuses to wrap a rolling code at 65535.
+The action name uses the ESPHome node name, not the friendly name. If the node name changes, the Home Assistant action name changes too.
+
+The internal ESPHome action `somfy_sniffer.send_command` is available for local automations. Before transmitting, the component checks that TX is enabled and the device exists and is enabled. It increments and persists that device's rolling code before transmission. It refuses to wrap at 65535.
 
 ## Persistence and diagnostics
 
-The device registry is loaded from NVS. JSON device configuration seeds new entries. After changes, the component stores both a binary registry and a JSON representation in NVS. The JSON file remains the provisioning/import source and is not rewritten on the ESPHome host filesystem.
+The device registry is loaded from NVS. JSON device configuration seeds new entries. Binary and JSON representations are stored in NVS. The source JSON file is a provisioning/import file and is not modified on the ESPHome host.
 
-Enable `debug.raw_rf` in JSON to log captured edge durations. Valid received frames log address, command and rolling code. Treat rolling-code logs as sensitive.
+Set `debug.raw_rf` to true to log raw pulse durations. Received frames and transmit operations log their address, command and rolling code. Treat rolling-code logs as sensitive.
 
-## Current implementation boundaries
+## Protocol limits
 
-- Implemented protocol: Somfy RTS (56-bit frame, checksum, obfuscation and Manchester encoding).
-- Telis Uno and Amy 1 work only when the exact remote/motor variant uses Somfy RTS. io-homecontrol variants are not supported.
-- The transmitter currently emits one RTS frame per action. It has not been verified against a physical motor. Test with a spare motor first.
-- PROG is a transmitted RTS command. Pairing requires the motor to be placed in pairing mode; RTS cannot discover a motor address.
-- Filtering currently applies configured minimum and maximum pulse durations. Timing tolerance, repeat suppression, protocol plugin discovery and advanced signal statistics remain future work.
-
-## CI
-
-GitHub Actions validates the example YAML and compiles the ESP32-C3 firmware. CI compilation does not replace over-the-air testing with the physical Aurel board and Somfy motor.
+- Somfy RTS only: 56-bit frame, checksum, obfuscation and Manchester encoding.
+- Telis Uno and Amy 1 are supported only if the specific remote/motor variant uses RTS. io-homecontrol variants are not supported.
+- Physical transmission has not been validated with a motor. Test with a spare motor.
+- The current implementation sends one RTS frame per action. Advanced filtering, repeat suppression, protocol plugin registration and extended signal analysis remain incomplete.

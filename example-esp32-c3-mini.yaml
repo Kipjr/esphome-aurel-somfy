@@ -8,10 +8,6 @@ esp32:
   flash_size: 4MB
   framework:
     type: esp-idf
-    advanced:
-      include_builtin_idf_components:
-        - json
-        - cjson
 
 external_components:
   - source:
