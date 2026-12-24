@@ -147,7 +147,8 @@ void SomfySniffer::transmit_payload_(const uint8_t payload[7]) {
   }
   mark(SW_SYNC_MARK);
   space(HALF_BIT);
-  for (uint8_t byte : payload) {
+  for (uint8_t byte_index = 0; byte_index < 7; byte_index++) {
+    const uint8_t byte = payload[byte_index];
     for (int8_t bit = 7; bit >= 0; bit--) {
       if (byte & (1U << bit)) {
         space(HALF_BIT);
