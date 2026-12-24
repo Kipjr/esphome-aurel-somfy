@@ -44,13 +44,52 @@ wifi:
 
 captive_portal:
 
-# Fixed Nodo-Shop RFLink32 soldered connections:
+# Fixed Nodo-Shop RFLink32 soldered connections.
 # GPIO0 DATA OUT, GPIO1 ACT/ENABLE, GPIO8 DATA IN, GPIO10 TX/RX.
 somfy_sniffer:
   enable_pin: GPIO1
   data_out_pin: GPIO0
   data_in_pin: GPIO8
   tx_rx_pin: GPIO10
+
+  frequency: 433420000
+  receive_enabled: true
+  transmit_enabled: false
+
+  signal:
+    min_pulse_us: 100
+    max_pulse_us: 120000
+    timing_tolerance: 25
+    repeat_window_ms: 120
+
+  protocols:
+    somfy_rts:
+      enabled: true
+
+  # Supports up to 16 registered devices.
+  devices:
+    - name: "Living room Blinds"
+      address: 1193046
+      rolling_code: 0
+      key: 17
+      enabled: true
+    - name: "Bedroom Blinds"
+      address: 1193246
+      rolling_code: 0
+      key: 67
+      enabled: true
+
+  storage:
+    nvs: true
+    json_export: true
+
+  debug:
+    raw_rf: false
+    pulse_timing: false
+    decoded_frames: true
+    checksum_failures: false
+    filter_statistics: false
+
   address:
     name: "Somfy Address"
     entity_category: diagnostic
@@ -60,4 +99,3 @@ somfy_sniffer:
   rolling_code:
     name: "Somfy Rolling Code"
     entity_category: diagnostic
-  json_config: !include components/somfy_sniffer/config/rflink.json
