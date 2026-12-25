@@ -104,7 +104,7 @@ data:
 | 14 | Favourite (80-bit only) |
 | 15 | Stop (80-bit only) |
 
-The internal ESPHome group action is `somfy_sniffer.send_group_command`. A group definition contains its own address and the addresses of its member devices. Group transmission sends an individual command to each member; each member uses its own rolling code. The group address is transmitted as the shared RTS remote address. The group has its own rolling code, which is persisted before transmission. Configure the group address that is paired with all member motors.
+The internal ESPHome group action is `somfy_sniffer.send_group_command`. A group definition contains its own address, rolling code and member addresses. The component sends one RTS frame using the group address and group rolling code. Configure the address that is paired with all member motors. Member addresses are used to keep their estimated positions in sync with group commands.
 
 ## Rolling-code safety
 
