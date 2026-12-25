@@ -41,7 +41,7 @@ bool SomfySniffer::send_group_command(uint32_t address,uint8_t command){
  for(uint8_t i=0;i<g->member_count;i++){devices::SomfyDevice*d=registry_.find_mutable(g->members[i]);if(!d)continue;
   if(command==protocols::COMMAND_UP)devices::start_movement(*d,1.0f,now,false);
   else if(command==protocols::COMMAND_DOWN)devices::start_movement(*d,0.0f,now,false);
-  else if(command==protocols::COMMAND_MY)d->movement=0;
+  else if(command==protocols::COMMAND_MY){devices::update_position(*d,now);d->movement=0;d->stop_at_target=false;}
  }
  return registry_.save_nvs();
 }
