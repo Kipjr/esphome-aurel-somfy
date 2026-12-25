@@ -18,27 +18,51 @@ void SomfySniffer::setup(){
 }
 void IRAM_ATTR SomfySniffer::gpio_intr(SomfySniffer*arg){const uint32_t now=micros(),duration=now-arg->last_edge_us_;arg->last_edge_us_=now;const uint8_t head=arg->queue_head_,next=(head+1)&QUEUE_MASK;if(next!=arg->queue_tail_){arg->pulse_queue_[head]=duration;arg->queue_head_=next;}}
 void SomfySniffer::loop(){
- while(queue_tail_!=queue_head_){const uint8_t tail=queue_tail_;const uint32_t duration=pulse_queue_[tail];queue_tail_=(tail+1)&QUEUE_MASK;if(raw_rf_)ESP_LOGD(TAG,"RAW pulse duration_us=%u",static_cast<unsigned>(duration));if(duration<minimum_pulse_us_||duration>maximum_pulse_us_)continue;receiver_.pulse(static_cast<int>(duration));if(receiver_.hasFrame()){
-  if(receiver_.storeFrame(&frame_)){ESP_LOGI(TAG,"Somfy RTS received address=0x%06X command=%u rolling_code=%u",static_cast<unsigned>(frame_.address),static_cast<unsigned>(frame_.controlCode),static_cast<unsigned>(frame_.rollingCode));address_sensor_->publish_state(frame_.address);control_code_sensor_->publish_state(frame_.controlCode);rolling_code_sensor_->publish_state(frame_.rollingCode);
-   devices::SomfyDevice*direct=registry_.find_mutable(frame_.address);devices::SomfyDevice*d=direct?direct:registry_.find_by_remote(frame_.address);if(direct&&frame_.rollingCode>d->rolling_code){d->rolling_code=frame_.rollingCode;registry_.save_nvs();}
-   if(d){const uint32_t now=millis();devices::update_position(*d,now);switch(frame_.controlCode){case protocols::COMMAND_UP:devices::start_movement(*d,1.0f,now);break;case protocols::COMMAND_DOWN:devices::start_movement(*d,0.0f,now);break;case protocols::COMMAND_MY:d->movement=0;break;default:break;}}
-  }else ESP_LOGW(TAG,"Somfy frame candidate rejected: checksum failure");
-  const devices::SomfyGroup *received_group=registry_.find_group(frame_.address);
-  if(received_group){
-   devices::SomfyGroup *group=registry_.find_group_mutable(frame_.address);
-   if(group&&frame_.rollingCode>group->rolling_code)group->rolling_code=frame_.rollingCode;
-   const uint32_t group_now=millis();
-   for(uint8_t i=0;i<received_group->member_count;i++){
-    devices::SomfyDevice *member=registry_.find_mutable(received_group->members[i]);if(!member)continue;
-    devices::update_position(*member,group_now);
-    if(frame_.controlCode==protocols::COMMAND_UP)devices::start_movement(*member,1.0f,group_now,false);
-    else if(frame_.controlCode==protocols::COMMAND_DOWN)devices::start_movement(*member,0.0f,group_now,false);
-    else if(frame_.controlCode==protocols::COMMAND_MY){member->movement=0;member->stop_at_target=false;}
+ while(queue_tail_!=queue_head_){
+  const uint8_t tail=queue_tail_;const uint32_t duration=pulse_queue_[tail];queue_tail_=(tail+1)&QUEUE_MASK;
+  if(raw_rf_)ESP_LOGD(TAG,"RAW pulse duration_us=%u",static_cast<unsigned>(duration));
+  if(duration<minimum_pulse_us_||duration>maximum_pulse_us_)continue;
+  receiver_.pulse(static_cast<int>(duration));
+  if(!receiver_.hasFrame())continue;
+  if(receiver_.storeFrame(&frame_)){
+   ESP_LOGI(TAG,"Somfy RTS received address=0x%06X command=%u rolling_code=%u",static_cast<unsigned>(frame_.address),static_cast<unsigned>(frame_.controlCode),static_cast<unsigned>(frame_.rollingCode));
+   address_sensor_->publish_state(frame_.address);control_code_sensor_->publish_state(frame_.controlCode);rolling_code_sensor_->publish_state(frame_.rollingCode);
+   devices::SomfyDevice*direct=registry_.find_mutable(frame_.address);devices::SomfyDevice*d=direct?direct:registry_.find_by_remote(frame_.address);
+   if(direct&&frame_.rollingCode>direct->rolling_code){direct->rolling_code=frame_.rollingCode;registry_.save_nvs();}
+   if(d){const uint32_t now=millis();devices::update_position(*d,now);
+    switch(frame_.controlCode){
+     case protocols::COMMAND_UP:devices::start_movement(*d,1.0f,now,false);break;
+     case protocols::COMMAND_DOWN:devices::start_movement(*d,0.0f,now,false);break;
+     case protocols::COMMAND_MY:d->movement=0;d->stop_at_target=false;registry_.save_nvs();break;
+     default:break;
+    }
    }
+   const devices::SomfyGroup*received_group=registry_.find_group(frame_.address);
+   if(received_group){
+    devices::SomfyGroup*group=registry_.find_group_mutable(frame_.address);
+    if(group&&frame_.rollingCode>group->rolling_code)group->rolling_code=frame_.rollingCode;
+    const uint32_t group_now=millis();
+    for(uint8_t i=0;i<received_group->member_count;i++){
+     devices::SomfyDevice*member=registry_.find_mutable(received_group->members[i]);if(!member)continue;
+     devices::update_position(*member,group_now);
+     if(frame_.controlCode==protocols::COMMAND_UP)devices::start_movement(*member,1.0f,group_now,false);
+     else if(frame_.controlCode==protocols::COMMAND_DOWN)devices::start_movement(*member,0.0f,group_now,false);
+     else if(frame_.controlCode==protocols::COMMAND_MY){member->movement=0;member->stop_at_target=false;}
+    }
+    registry_.save_nvs();
+   }
+  }else{ESP_LOGW(TAG,"Somfy frame candidate rejected: checksum failure");}
+  receiver_.reset();
+ }
+ const uint32_t now=millis();
+ for(size_t i=0;i<registry_.size();i++){
+  devices::SomfyDevice*d=registry_.at(i);if(!d)continue;
+  const uint8_t moving=d->movement;const bool stop_at_target=d->stop_at_target;devices::update_position(*d,now);
+  if(moving&&d->movement==0){
+   if(stop_at_target){const uint8_t stop_code=d->bit_length==80?protocols::COMMAND_STOP:protocols::COMMAND_MY;if(!send_command(d->address,stop_code))d->stop_at_target=false;}
    registry_.save_nvs();
   }
-  receiver_.reset();}}
- const uint32_t now=millis();for(size_t i=0;i<registry_.size();i++){devices::SomfyDevice*d=registry_.at(i);if(!d)continue;const uint8_t moving=d->movement;devices::update_position(*d,now);if(moving&&d->movement==0){const uint8_t stop_code=d->bit_length==80?protocols::COMMAND_STOP:protocols::COMMAND_MY;if(send_command(d->address,stop_code))registry_.save_nvs();}}
+ }
 }
 bool SomfySniffer::send_command(uint32_t address,uint8_t command){
  if(!transmit_enabled_){ESP_LOGE(TAG,"Transmission is disabled in JSON configuration");return false;}devices::SomfyDevice*d=registry_.find_mutable(address);if(!d||!d->enabled){ESP_LOGE(TAG,"Unknown or disabled device address=0x%06X",static_cast<unsigned>(address));return false;}
