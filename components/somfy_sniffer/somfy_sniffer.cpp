@@ -26,13 +26,16 @@ void SomfySniffer::loop(){
  const uint32_t now=millis();for(size_t i=0;i<registry_.size();i++){devices::SomfyDevice*d=registry_.at(i);if(!d)continue;const uint8_t moving=d->movement;devices::update_position(*d,now);if(moving&&d->movement==0){const uint8_t stop_code=d->bit_length==80?protocols::COMMAND_STOP:protocols::COMMAND_MY;if(send_command(d->address,stop_code))registry_.save_nvs();}}
 }
 bool SomfySniffer::send_command(uint32_t address,uint8_t command){
- if(!transmit_enabled_){ESP_LOGE(TAG,"Transmission is disabled in JSON configuration");return false;}if(command>0x0F){ESP_LOGE(TAG,"Invalid Somfy RTS command: %u",command);return false;}devices::SomfyDevice*d=registry_.find_mutable(address);if(!d||!d->enabled){ESP_LOGE(TAG,"Unknown or disabled device address=0x%06X",static_cast<unsigned>(address));return false;}
+ if(!transmit_enabled_){ESP_LOGE(TAG,"Transmission is disabled in JSON configuration");return false;}devices::SomfyDevice*d=registry_.find_mutable(address);if(!d||!d->enabled){ESP_LOGE(TAG,"Unknown or disabled device address=0x%06X",static_cast<unsigned>(address));return false;}
+ const bool standard=command>=protocols::COMMAND_MY&&command<=protocols::COMMAND_FLAG;
+ const bool extended=d->bit_length==80&&(command==protocols::COMMAND_STEP_DOWN||command==protocols::COMMAND_TOGGLE||command==protocols::COMMAND_STEP_UP||command==protocols::COMMAND_FAVORITE||command==protocols::COMMAND_STOP);
+ if(!standard&&!extended){ESP_LOGE(TAG,"Unsupported command %u for %u-bit device",command,d->bit_length);return false;}
  uint16_t rolling=0;if(!registry_.increment_rolling_code(address,&rolling)||!registry_.save_nvs()){ESP_LOGE(TAG,"Rolling-code persistence failed; TX aborted");return false;}protocols::SomfyRtsFrame frame{};frame.key=d->key;frame.command=command;frame.rolling_code=rolling;frame.address=address;frame.bit_length=d->bit_length;uint8_t payload[10]{};
  if(!protocols::SomfyRtsProtocol::encode(frame,payload)){ESP_LOGE(TAG,"RTS encoding failed for bit length %u and command %u",frame.bit_length,command);return false;}ESP_LOGI(TAG,"TX RTS address=0x%06X command=%u rolling_code=%u bits=%u",static_cast<unsigned>(address),command,static_cast<unsigned>(rolling),frame.bit_length);transmit_payload_(payload,frame.bit_length);
  const uint32_t now=millis();if(command==protocols::COMMAND_UP)devices::start_movement(*d,1.0f,now);else if(command==protocols::COMMAND_DOWN)devices::start_movement(*d,0.0f,now);else if(command==protocols::COMMAND_MY||command==protocols::COMMAND_STOP)d->movement=0;registry_.save_nvs();return true;
 }
 bool SomfySniffer::send_group_command(uint32_t address,uint8_t command){
- if(!transmit_enabled_||command>0x0F)return false;
+ if(!transmit_enabled_||command<protocols::COMMAND_MY||command>protocols::COMMAND_FLAG)return false;
  devices::SomfyGroup*g=registry_.find_group_mutable(address);if(!g||!g->enabled)return false;
  uint16_t rolling=0;if(!registry_.increment_group_rolling_code(address,&rolling)||!registry_.save_nvs()){ESP_LOGE(TAG,"Group rolling-code persistence failed; TX aborted");return false;}
  protocols::SomfyRtsFrame frame{};frame.key=g->key;frame.command=command;frame.rolling_code=rolling;frame.address=g->address;frame.bit_length=56;

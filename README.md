@@ -98,11 +98,11 @@ data:
 | 8 | Prog |
 | 9 | Sun flag |
 | 10 | Flag |
-| 11 | Step up (80-bit only) |
-| 12 | Step down (80-bit only) |
-| 13 | Toggle (80-bit only) |
-| 14 | Favourite (80-bit only) |
-| 15 | Stop (80-bit only) |
+| 11 | Step down (80-bit only) |
+| 12 | Toggle (80-bit only) |
+| 139 | Step up (80-bit only) |
+| 193 | Favourite (80-bit only) |
+| 241 | Stop (80-bit only) |
 
 The internal ESPHome group action is `somfy_sniffer.send_group_command`. A group definition contains its own address, rolling code and member addresses. The component sends one RTS frame using the group address and group rolling code. Configure the address that is paired with all member motors. Member addresses are used to keep their estimated positions in sync with group commands.
 
@@ -115,8 +115,8 @@ Do not set `transmit_enabled: true` until device addresses, keys and rolling cod
 ## Protocol scope and limitations
 
 - Somfy RTS 56-bit frames: checksum, obfuscation and Manchester encoding.
-- Somfy RTS 80-bit extension encoding for step, toggle, favourite and stop commands.
-- 80-bit support must be enabled per motor using `bit_length: 80`; many motors use only 56-bit RTS.
+- Somfy RTS 80-bit extension encoding for step, toggle, favourite and stop commands. Extension command values follow the reference implementation (StepUp 0x8B, Favorite 0xC1, Stop 0xF1).
+- 80-bit transmission must be enabled per motor using `bit_length: 80`; many motors use only 56-bit RTS. 80-bit receive/decode is not implemented.
 - Position is an estimate based on configured full-travel times. RTS has no motor-position feedback.
 - Linked remote addresses are accepted in configuration and associated with the configured blind for received command state updates. Per-remote rolling-code persistence and a pairing workflow are not implemented yet.
 - Group commands are expanded to individual device transmissions. RF collisions and receiver range still apply.

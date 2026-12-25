@@ -104,7 +104,7 @@ def _register_address_action(name, cls, method):
 
 @automation.register_action("somfy_sniffer.send_command",SendCommandAction,cv.Schema({
     cv.GenerateID():cv.use_id(SomfySniffer),cv.Required(CONF_ADDRESS):cv.templatable(cv.int_range(min=1,max=0xFFFFFF)),
-    cv.Required(CONF_COMMAND):cv.templatable(cv.int_range(min=0,max=15))}),synchronous=True)
+    cv.Required(CONF_COMMAND):cv.templatable(cv.int_range(min=1,max=255))}),synchronous=True)
 async def send_command_to_code(config,action_id,template_arg,args):
     var=cg.new_Pvariable(action_id,template_arg);await cg.register_parented(var,config[CONF_ID])
     cg.add(var.set_address(await cg.templatable(config[CONF_ADDRESS],args,cg.uint32)))
@@ -112,7 +112,7 @@ async def send_command_to_code(config,action_id,template_arg,args):
 
 @automation.register_action("somfy_sniffer.send_group_command",SendGroupCommandAction,cv.Schema({
     cv.GenerateID():cv.use_id(SomfySniffer),cv.Required("group_address"):cv.templatable(cv.int_range(min=1,max=0xFFFFFF)),
-    cv.Required(CONF_COMMAND):cv.templatable(cv.int_range(min=0,max=15))}),synchronous=True)
+    cv.Required(CONF_COMMAND):cv.templatable(cv.int_range(min=1,max=10))}),synchronous=True)
 async def send_group_command_to_code(config,action_id,template_arg,args):
     var=cg.new_Pvariable(action_id,template_arg);await cg.register_parented(var,config[CONF_ID])
     cg.add(var.set_group_address(await cg.templatable(config["group_address"],args,cg.uint32)))

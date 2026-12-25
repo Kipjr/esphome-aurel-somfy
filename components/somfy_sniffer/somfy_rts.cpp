@@ -8,8 +8,10 @@ uint8_t SomfyRtsProtocol::encode80_byte7(uint8_t start,uint8_t repeat) {
   return static_cast<uint8_t>(start+(repeat*4));
 }
 bool SomfyRtsProtocol::encode(const SomfyRtsFrame &in,uint8_t out[10]) {
-  if(!out||in.address==0||in.address>0xFFFFFF||in.command>0x0F||(in.bit_length!=56&&in.bit_length!=80)) return false;
-  if(in.bit_length==56&&(in.command==0||in.command>COMMAND_FLAG)) return false;
+  if(!out||in.address==0||in.address>0xFFFFFF||(in.bit_length!=56&&in.bit_length!=80)) return false;
+  const bool standard=in.command>=COMMAND_MY&&in.command<=COMMAND_FLAG;
+  const bool extended=in.bit_length==80&&(in.command==COMMAND_STEP_DOWN||in.command==COMMAND_TOGGLE||in.command==COMMAND_STEP_UP||in.command==COMMAND_FAVORITE||in.command==COMMAND_STOP);
+  if(!standard&&!extended)return false;
   for(uint8_t i=0;i<10;i++) out[i]=0;
   out[0]=in.key; out[1]=static_cast<uint8_t>((in.command&0x0F)<<4);
   out[2]=static_cast<uint8_t>(in.rolling_code>>8); out[3]=static_cast<uint8_t>(in.rolling_code);
