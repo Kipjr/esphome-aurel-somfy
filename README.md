@@ -13,19 +13,58 @@ ESPHome external component for Somfy RTS receive and transmit using the Aurel RT
 
 Do not change these soldered GPIO assignments. The radio must be the 433.42 MHz variant for Somfy RTS.
 
-## Configuration
+## Device configuration
 
-Use `example-esp32-c3-mini.yaml`. The component automatically reads `components/somfy_sniffer/config/rflink.json` when ESPHome loads the component. ESPHome converts this file to a C++ string during code generation, so the JSON is embedded in the firmware image.
+Devices are declared as an array under `somfy_sniffer.devices`. Every device has its own address, key, rolling code, motor type, frame length and travel calibration.
 
-No LittleFS, SPIFFS, SD card, or separate file upload is required. Changes to `rflink.json` take effect after the firmware is compiled and installed.
+```yaml
+somfy_sniffer:
+  id: somfy_rts
+  devices:
+    - name: "Living room Blinds"
+      address: 1193046
+      rolling_code: 0
+      key: 17
+      enabled: true
+      type: roller
+      bit_length: 56
+      up_time_ms: 18000
+      down_time_ms: 18000
+      tilt_time_ms: 7000
+      linked_remotes: [1193047]
+```
 
-An alternative JSON file can be supplied in YAML with `json_config: !include path/to/your.json`. If omitted, the repository's `config/rflink.json` is used.
+Supported motor types: `roller`, `venetian`, `awning`, `curtain`, and `garage`. The current position model is time-based. It does not read actual motor position from RTS.
 
-Set `radio.transmit_enabled` to `true` only after verifying the configured addresses, rolling codes and keys. The component uses ESPHome's bundled JSON component. It does not depend on the ESP-IDF cJSON header.
+| Setting | Meaning |
+|---|---|
+| `bit_length` | 56-bit standard RTS or 80-bit RTS extension frame |
+| `up_time_ms` | Full travel time from closed to open |
+| `down_time_ms` | Full travel time from open to closed |
+| `tilt_time_ms` | Reserved tilt calibration for supported blind motors |
+| `linked_remotes` | Physical remote addresses that control this device |
 
-## Home Assistant action
+The registry supports up to 16 devices, 16 groups, 16 members per group and 7 linked remote addresses per device. NVS stores the device registry, group definitions, rolling codes and saved position configuration. The storage format migrates the previous version-1 device record.
 
-The YAML declares a native API user-defined action named `somfy_send_command`. After compiling and installing the firmware, Home Assistant exposes:
+## Home Assistant covers
+
+Add a native cover for each configured device:
+
+```yaml
+cover:
+  - platform: somfy_sniffer
+    somfy_id: somfy_rts
+    address: 1193046
+    name: "Living room Blinds"
+```
+
+The cover supports open, close, stop and target position. Target position is estimated from the configured travel times. The component sends UP or DOWN and sends a stop/favourite command when the estimated target is reached.
+
+For a standard 56-bit motor, stop uses the RTS MY command. For an 80-bit motor, the extended STOP command is used.
+
+## Actions
+
+### Send an RTS command
 
 ```yaml
 action: esphome.somfy_rflink_somfy_send_command
@@ -34,28 +73,57 @@ data:
   command: 2
 ```
 
-Use the decimal 24-bit Somfy address (1193046 is the example 0x123456) and command value:
+### Set a target position
+
+Position is a float from 0.0 (closed) to 1.0 (open).
+
+```yaml
+action: esphome.somfy_rflink_somfy_set_position
+data:
+  address: 1193046
+  position: 0.45
+```
+
+### Command values
 
 | Value | Command |
 |---:|---|
-| 1 | My / Stop |
+| 1 | My |
 | 2 | Up |
+| 3 | My + Up |
 | 4 | Down |
-| 8 | Prog / pairing |
+| 5 | My + Down |
+| 6 | Up + Down |
+| 7 | My + Up + Down |
+| 8 | Prog |
+| 9 | Sun flag |
+| 10 | Flag |
+| 11 | Step up (80-bit only) |
+| 12 | Step down (80-bit only) |
+| 13 | Toggle (80-bit only) |
+| 14 | Favourite (80-bit only) |
+| 15 | Stop (80-bit only) |
 
-The action name uses the ESPHome node name, not the friendly name. If the node name changes, the Home Assistant action name changes too.
+The internal ESPHome group action is `somfy_sniffer.send_group_command`. A group definition contains its own address and the addresses of its member devices. Group transmission sends an individual command to each member; each member uses its own rolling code. The group address is an identifier and is not transmitted as a motor command.
 
-The internal ESPHome action `somfy_sniffer.send_command` is available for local automations. Before transmitting, the component checks that TX is enabled and the device exists and is enabled. It increments and persists that device's rolling code before transmission. It refuses to wrap at 65535.
+## Rolling-code safety
 
-## Persistence and diagnostics
+Before every transmission, the component increments and commits the device rolling code to NVS. Transmission is aborted if persistence fails. A rolling code at 65535 is not wrapped. Device JSON is provisioning input; NVS remains authoritative for the rolling code after initial import.
 
-The device registry is loaded from NVS. JSON device configuration seeds new entries. Binary and JSON representations are stored in NVS. The source JSON file is a provisioning/import file and is not modified on the ESPHome host.
+Do not set `transmit_enabled: true` until device addresses, keys and rolling codes are verified. Back up the registry before changing firmware or clearing NVS.
 
-Set `debug.raw_rf` to true to log raw pulse durations. Received frames and transmit operations log their address, command and rolling code. Treat rolling-code logs as sensitive.
+## Protocol scope and limitations
 
-## Protocol limits
+- Somfy RTS 56-bit frames: checksum, obfuscation and Manchester encoding.
+- Somfy RTS 80-bit extension encoding for step, toggle, favourite and stop commands.
+- 80-bit support must be enabled per motor using `bit_length: 80`; many motors use only 56-bit RTS.
+- Position is an estimate based on configured full-travel times. RTS has no motor-position feedback.
+- Linked remote addresses are accepted in configuration and associated with the configured blind for received command state updates. Per-remote rolling-code persistence and a pairing workflow are not implemented yet.
+- Group commands are expanded to individual device transmissions. RF collisions and receiver range still apply.
+- Tilt calibration fields are stored, but motor-specific tilt movement and tilt cover entities are not implemented yet.
+- Telis Uno and Amy 1 are supported only when the specific remote/motor variant uses RTS. io-homecontrol variants are not supported.
+- Physical transmission has not been validated with a motor. Test with a spare motor first.
 
-- Somfy RTS only: 56-bit frame, checksum, obfuscation and Manchester encoding.
-- Telis Uno and Amy 1 are supported only if the specific remote/motor variant uses RTS. io-homecontrol variants are not supported.
-- Physical transmission has not been validated with a motor. Test with a spare motor.
-- The current implementation sends one RTS frame per action. Advanced filtering, repeat suppression, protocol plugin registration and extended signal analysis remain incomplete.
+## ESPHome configuration
+
+See `example-esp32-c3-mini.yaml`. The example uses the fixed RFLink32 GPIO mapping. TX is disabled by default.

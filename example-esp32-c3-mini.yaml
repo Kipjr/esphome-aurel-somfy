@@ -30,6 +30,14 @@ api:
         - somfy_sniffer.send_command:
             address: !lambda "return static_cast<uint32_t>(address);"
             command: !lambda "return static_cast<uint8_t>(command);"
+    - action: somfy_set_position
+      variables:
+        address: int
+        position: float
+      then:
+        - somfy_sniffer.set_position:
+            address: !lambda "return static_cast<uint32_t>(address);"
+            position: !lambda "return position;"
 
 ota:
   - platform: esphome
@@ -47,11 +55,11 @@ captive_portal:
 # Fixed Nodo-Shop RFLink32 soldered connections.
 # GPIO0 DATA OUT, GPIO1 ACT/ENABLE, GPIO8 DATA IN, GPIO10 TX/RX.
 somfy_sniffer:
+  id: somfy_rts
   enable_pin: GPIO1
   data_out_pin: GPIO0
   data_in_pin: GPIO8
   tx_rx_pin: GPIO10
-
   frequency: 433420000
   receive_enabled: true
   transmit_enabled: false
@@ -66,18 +74,29 @@ somfy_sniffer:
     somfy_rts:
       enabled: true
 
-  # Supports up to 16 registered devices.
   devices:
     - name: "Living room Blinds"
       address: 1193046
       rolling_code: 0
       key: 17
       enabled: true
+      type: roller
+      bit_length: 56
+      up_time_ms: 18000
+      down_time_ms: 18000
     - name: "Bedroom Blinds"
       address: 1193246
       rolling_code: 0
       key: 67
       enabled: true
+      type: roller
+      bit_length: 56
+      up_time_ms: 16000
+      down_time_ms: 16000
+
+  # Groups use their own address and a list of configured device addresses.
+  # Each member gets an individual command and rolling-code increment.
+  groups: []
 
   storage:
     nvs: true
@@ -99,3 +118,13 @@ somfy_sniffer:
   rolling_code:
     name: "Somfy Rolling Code"
     entity_category: diagnostic
+
+cover:
+  - platform: somfy_sniffer
+    somfy_id: somfy_rts
+    address: 1193046
+    name: "Living room Blinds"
+  - platform: somfy_sniffer
+    somfy_id: somfy_rts
+    address: 1193246
+    name: "Bedroom Blinds"
