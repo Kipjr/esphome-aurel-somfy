@@ -31,7 +31,20 @@ bool SomfySniffer::send_command(uint32_t address,uint8_t command){
  if(!protocols::SomfyRtsProtocol::encode(frame,payload)){ESP_LOGE(TAG,"RTS encoding failed for bit length %u and command %u",frame.bit_length,command);return false;}ESP_LOGI(TAG,"TX RTS address=0x%06X command=%u rolling_code=%u bits=%u",static_cast<unsigned>(address),command,static_cast<unsigned>(rolling),frame.bit_length);transmit_payload_(payload,frame.bit_length);
  const uint32_t now=millis();if(command==protocols::COMMAND_UP)devices::start_movement(*d,1.0f,now);else if(command==protocols::COMMAND_DOWN)devices::start_movement(*d,0.0f,now);else if(command==protocols::COMMAND_MY||command==protocols::COMMAND_STOP)d->movement=0;registry_.save_nvs();return true;
 }
-bool SomfySniffer::send_group_command(uint32_t address,uint8_t command){const devices::SomfyGroup*g=registry_.find_group(address);if(!g||!g->enabled)return false;bool ok=true;for(uint8_t i=0;i<g->member_count;i++)if(!send_command(g->members[i],command))ok=false;return ok;}
+bool SomfySniffer::send_group_command(uint32_t address,uint8_t command){
+ if(!transmit_enabled_||command>0x0F)return false;
+ devices::SomfyGroup*g=registry_.find_group_mutable(address);if(!g||!g->enabled)return false;
+ uint16_t rolling=0;if(!registry_.increment_group_rolling_code(address,&rolling)||!registry_.save_nvs()){ESP_LOGE(TAG,"Group rolling-code persistence failed; TX aborted");return false;}
+ protocols::SomfyRtsFrame frame{};frame.key=g->key;frame.command=command;frame.rolling_code=rolling;frame.address=g->address;frame.bit_length=56;
+ uint8_t payload[10]{};if(!protocols::SomfyRtsProtocol::encode(frame,payload))return false;
+ transmit_payload_(payload,56);const uint32_t now=millis();
+ for(uint8_t i=0;i<g->member_count;i++){devices::SomfyDevice*d=registry_.find_mutable(g->members[i]);if(!d)continue;
+  if(command==protocols::COMMAND_UP)devices::start_movement(*d,1.0f,now,false);
+  else if(command==protocols::COMMAND_DOWN)devices::start_movement(*d,0.0f,now,false);
+  else if(command==protocols::COMMAND_MY)d->movement=0;
+ }
+ return registry_.save_nvs();
+}
 bool SomfySniffer::set_position(uint32_t address,float position){if(position<0.0f||position>1.0f)return false;devices::SomfyDevice*d=registry_.find_mutable(address);if(!d||!d->enabled)return false;const uint32_t now=millis();devices::update_position(*d,now);if(position==d->current_position)return true;const uint8_t cmd=position>d->current_position?protocols::COMMAND_UP:protocols::COMMAND_DOWN;if(!send_command(address,cmd))return false;devices::start_movement(*d,position,now);registry_.save_nvs();return true;}
 bool SomfySniffer::stop(uint32_t address){const auto*d=registry_.find(address);if(!d)return false;return send_command(address,d->bit_length==80?protocols::COMMAND_STOP:protocols::COMMAND_MY);}
 bool SomfySniffer::send_favourite(uint32_t address){auto*d=registry_.find_mutable(address);if(!d)return false;if(!send_command(address,d->bit_length==80?protocols::COMMAND_FAVORITE:protocols::COMMAND_MY))return false;if(d->favourite_position>=0.0f)devices::start_movement(*d,d->favourite_position,millis());return registry_.save_nvs();}
