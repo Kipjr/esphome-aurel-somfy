@@ -39,11 +39,32 @@ bool DeviceRegistry::load_nvs(){
  size_t n=0;if(nvs_get_str(h,NVS_JSON_KEY,nullptr,&n)!=ESP_OK||n==0||n>8192){nvs_close(h);return false;}std::string json(n,'\0');r=nvs_get_str(h,NVS_JSON_KEY,json.data(),&n);nvs_close(h);return r==ESP_OK&&import_json(json.c_str());
 }
 bool DeviceRegistry::save_nvs()const{
- nvs_handle_t h;if(nvs_open(NVS_NAMESPACE,NVS_READWRITE,&h)!=ESP_OK)return false;DeviceStore s{};s.version=STORE_VERSION;s.count=count_;s.group_count=group_count_;memcpy(s.devices,devices_,sizeof(devices_));memcpy(s.groups,groups_,sizeof(groups_));
- esp_err_t r=nvs_set_blob(h,NVS_KEY,&s,sizeof(s));JsonDocument doc;JsonArray list=doc["devices"].to<JsonArray>();
- for(size_t i=0;i<count_;i++){const auto&d=devices_[i];JsonObject o=list.add<JsonObject>();o["name"]=d.name;o["address"]=d.address;o["rolling_code"]=d.rolling_code;o["key"]=d.key;o["enabled"]=d.enabled;o["type"]=static_cast<uint8_t>(d.type);o["bit_length"]=d.bit_length;o["up_time_ms"]=d.up_time_ms;o["down_time_ms"]=d.down_time_ms;o["tilt_time_ms"]=d.tilt_time_ms;o["current_position"]=d.current_position;o["favourite_position"]=d.favourite_position;o["current_tilt"]=d.current_tilt;o["favourite_tilt"]=d.favourite_tilt;JsonArray rem=o["linked_remotes"].to<JsonArray>();for(uint8_t j=0;j<d.linked_remote_count;j++)rem.add(d.linked_remotes[j]);}
- JsonArray gl=doc["groups"].to<JsonArray>();for(size_t i=0;i<group_count_;i++){const auto&g=groups_[i];JsonObject o=gl.add<JsonObject>();o["name"]=g.name;o["address"]=g.address;o["key"]=g.key;o["rolling_code"]=g.rolling_code;o["enabled"]=g.enabled;JsonArray m=o["members"].to<JsonArray>();for(uint8_t j=0;j<g.member_count;j++)m.add(g.members[j]);}
- size_t n=measureJson(doc)+1;std::string json(n,'\0');size_t written=serializeJson(doc,json.data(),n);if(r==ESP_OK&&written>0&&written<n)r=nvs_set_str(h,NVS_JSON_KEY,json.c_str());else if(!written||written>=n)r=ESP_FAIL;if(r==ESP_OK)r=nvs_commit(h);nvs_close(h);return r==ESP_OK;
+ nvs_handle_t h;if(nvs_open(NVS_NAMESPACE,NVS_READWRITE,&h)!=ESP_OK)return false;
+ DeviceStore s{};s.version=STORE_VERSION;s.count=count_;s.group_count=group_count_;
+ memcpy(s.devices,devices_,sizeof(devices_));memcpy(s.groups,groups_,sizeof(groups_));
+ esp_err_t result=nvs_set_blob(h,NVS_KEY,&s,sizeof(s));
+ if(result!=ESP_OK){nvs_close(h);return false;}
+ JsonDocument doc;JsonArray list=doc["devices"].to<JsonArray>();
+ for(size_t i=0;i<count_;i++){
+  const auto&d=devices_[i];JsonObject o=list.add<JsonObject>();
+  o["name"]=d.name;o["address"]=d.address;o["rolling_code"]=d.rolling_code;o["key"]=d.key;o["enabled"]=d.enabled;
+  o["type"]=static_cast<uint8_t>(d.type);o["bit_length"]=d.bit_length;o["up_time_ms"]=d.up_time_ms;o["down_time_ms"]=d.down_time_ms;
+  o["tilt_time_ms"]=d.tilt_time_ms;o["current_position"]=d.current_position;o["favourite_position"]=d.favourite_position;
+  o["current_tilt"]=d.current_tilt;o["favourite_tilt"]=d.favourite_tilt;
+  JsonArray rem=o["linked_remotes"].to<JsonArray>();for(uint8_t j=0;j<d.linked_remote_count;j++)rem.add(d.linked_remotes[j]);
+ }
+ JsonArray gl=doc["groups"].to<JsonArray>();
+ for(size_t i=0;i<group_count_;i++){
+  const auto&g=groups_[i];JsonObject o=gl.add<JsonObject>();o["name"]=g.name;o["address"]=g.address;o["key"]=g.key;
+  o["rolling_code"]=g.rolling_code;o["enabled"]=g.enabled;JsonArray m=o["members"].to<JsonArray>();
+  for(uint8_t j=0;j<g.member_count;j++)m.add(g.members[j]);
+ }
+ const size_t n=measureJson(doc)+1;
+ if(n<=3500){
+  std::string json(n,'\\0');const size_t written=serializeJson(doc,json.data(),n);
+  if(written>0&&written<n)nvs_set_str(h,NVS_JSON_KEY,json.c_str());
+ }
+ const esp_err_t committed=nvs_commit(h);nvs_close(h);return committed==ESP_OK;
 }
 bool DeviceRegistry::import_json(const char*text){
  if(!text||!text[0])return false;return json::parse_json(std::string(text),[this](JsonObject root)->bool{
